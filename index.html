@@ -325,11 +325,19 @@ const S={token:LS.get('plp_token')||'',role:null,me:null,settings:{appTitle:'Mag
   chat:{msgs:[],since:0,reply:null,sig:''},unread:0,annNew:0,lap:[],lf:{q:'',st:'Semua',uid:''},mf:{q:'',prodi:'',st:''},ann:[]};
 
 const CFG=window.APP_CONFIG||{};
-function apiUrl(){const u=String(CFG.API_URL||'').trim();return /^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(u)?u:''}
+function cfgProblem(){
+  const c=window.APP_CONFIG;
+  if(!c)return 'File config.js tidak terbaca (tidak ada di repositori GitHub, atau namanya salah). Pastikan config.js ada di folder yang sama dengan index.html, lalu muat ulang dengan Ctrl+F5.';
+  const u=String(c.API_URL==null?'':c.API_URL).trim();
+  if(!u||/GANTI|PASTE|XXXX/i.test(u))return 'config.js masih berisi tulisan contoh. Edit config.js di GitHub, ganti isi API_URL dengan URL web app Apps Script, simpan (Commit), tunggu 1-2 menit, lalu muat ulang dengan Ctrl+F5.';
+  if(!/^https:\/\//i.test(u)||u.indexOf('/exec')<0)return 'API_URL tidak valid: "'+u.slice(0,90)+'". URL harus diawali https:// dan berakhiran /exec (bukan /dev).';
+  return '';
+}
+function apiUrl(){return cfgProblem()?'':String(window.APP_CONFIG.API_URL).trim()}
 async function call(action,payload){
   const url=apiUrl();
-  if(!url)throw new Error('Alamat server (API_URL) belum diisi. Buka file config.js lalu tempel URL web app Apps Script yang berakhiran /exec.');
-  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),(CFG.TIMEOUT_MS||60000));
+  if(!url)throw new Error(cfgProblem());
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),((window.APP_CONFIG&&window.APP_CONFIG.TIMEOUT_MS)||60000));
   let res,txt;
   try{
     res=await fetch(url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,payload:payload||{},token:S.token||''}),signal:ctl.signal});
@@ -832,7 +840,7 @@ window.addEventListener('unhandledrejection',e=>{if(!bootDone)bootError('Kesalah
   const wd=setTimeout(()=>{if(!bootDone)bootError('Server tidak merespons dalam 45 detik.')},45000);
   try{
     applyTheme();brand();
-    if(!apiUrl())throw new Error('Alamat server (API_URL) belum diisi di file config.js.');
+    if(cfgProblem())throw new Error(cfgProblem());
     let r;
     try{r=await call('boot')}catch(e1){await new Promise(z=>setTimeout(z,1500));r=await call('boot')}
     S.settings=r.settings;brand();
